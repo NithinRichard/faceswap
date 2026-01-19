@@ -155,6 +155,59 @@ def predict_iris(model_choice, sepal_length, sepal_width, petal_length, petal_wi
 
     return result
 
+def make_prediction(model_key, *features):
+    """Make prediction for any trained model"""
+    if model_key not in models:
+        return "Model not found or not trained!"
+
+    model = models[model_key]
+    scaler = scalers[model_key]
+
+    # Determine dataset from model_key
+    dataset_name = model_key.split('_')[0]
+
+    if dataset_name not in datasets:
+        return f"Dataset info not found for {dataset_name}!"
+
+    data_info = datasets[dataset_name]
+    feature_names = data_info['feature_names']
+    expected_features_count = len(feature_names)
+
+    # The features argument will contain 10 values from the UI (some might be 0/hidden).
+    # We should take the first `expected_features_count`.
+    if len(features) < expected_features_count:
+        return f"Not enough features provided. Expected {expected_features_count}, got {len(features)}."
+
+    current_features = list(features)[:expected_features_count]
+
+    # Prepare features
+    features_array = np.array([current_features])
+    try:
+        features_scaled = scaler.transform(features_array)
+    except Exception as e:
+        return f"Error scaling features: {str(e)}"
+
+    # Make prediction
+    try:
+        prediction = model.predict(features_scaled)[0]
+    except Exception as e:
+        return f"Error making prediction: {str(e)}"
+
+    target_names = data_info['target_names']
+
+    result = f"Predicted Class: {target_names[prediction]}\n\n"
+
+    if hasattr(model, "predict_proba"):
+        try:
+            probabilities = model.predict_proba(features_scaled)[0]
+            result += "Class Probabilities:\n"
+            for class_name, prob in zip(target_names, probabilities):
+                result += f"{class_name}: {prob:.4f}\n"
+        except Exception:
+            pass
+
+    return result
+
 def create_feature_importance_plot(model_key):
     """Create feature importance plot for tree-based models"""
     if model_key not in models:
